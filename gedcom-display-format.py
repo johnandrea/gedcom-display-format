@@ -88,7 +88,7 @@ def get_program_options():
 
     formats = [results['format'], 'json', 'dot2']
     arg_help = 'Output format. One of: ' + str(formats) + ', Default: ' + results['format']
-    parser.add_argument( '--format', default=formats, choices=formats, type=str, help=arg_help )
+    parser.add_argument( '--format', default=results['format'], choices=formats, type=str, help=arg_help )
 
     includes = [results['include'], 'ancestors', 'anc', 'descendents', 'desc', 'branch', 'br' ]
     arg_help = 'People to include. Default: ' + results['include']
@@ -384,7 +384,8 @@ def dot_families( style2, n, indi_nodes, fam_nodes ):
                   if style2:
                      # for this style, no separate parents
                      fam_key = 'u'
-                  indi_nodes[person_id] = { 'tag':fam_tag, 'key':fam_key }
+                  # A person can appear in more than one family box.
+                  indi_nodes.setdefault( person_id, [] ).append( { 'tag':fam_tag, 'key':fam_key } )
                   names[partner] = get_name_dot( person_id )
 
            out = fam_tag + ' [label="'
@@ -418,7 +419,7 @@ def dot_not_families( n, indi_nodes ):
               n += 1
               tag = make_dot_itag(n)
               # 'i' matches structure
-              indi_nodes[indi] = { 'tag':tag, 'key':'i' }
+              indi_nodes[indi] = [{ 'tag':tag, 'key':'i' }]
 
               out = tag + ' [label="'
               out += '<i>' + get_name_dot( indi )
@@ -431,7 +432,7 @@ def dot_not_families( n, indi_nodes ):
 def dot_connectors( indi_nodes, fam_nodes, reverse_links, use_colors ):
     # connections from people to their parent unions
 
-    for indi in the_individuals:
+    for indi in dict.fromkeys( the_individuals ):
         if 'famc' in data[ikey][indi]:
            fam_of_child = data[ikey][indi]['famc'][0]
            if fam_of_child in the_families:
@@ -439,12 +440,12 @@ def dot_connectors( indi_nodes, fam_nodes, reverse_links, use_colors ):
               if fam_of_child in use_colors:
                   color = ' [penwidth=2, color="' + use_colors[fam_of_child] + '"]'
               f_link = fam_nodes[fam_of_child]['tag'] +':'+ fam_nodes[fam_of_child]['key']
-              i_link = indi_nodes[indi]['tag'] +':'+ indi_nodes[indi]['key']
-
-              if reverse_links:
-                 print( i_link + ' -> ' + f_link + color + ';' )
-              else:
-                 print( f_link + ' -> ' + i_link + color + ';' )
+              for node in indi_nodes[indi]:
+                  i_link = node['tag'] +':'+ node['key']
+                  if reverse_links:
+                     print( i_link + ' -> ' + f_link + color + ';' )
+                  else:
+                     print( f_link + ' -> ' + i_link + color + ';' )
 
 
 def find_person( person, item ):
